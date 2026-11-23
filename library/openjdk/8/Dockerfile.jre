@@ -1,7 +1,7 @@
 FROM registry.cn-shanghai.aliyuncs.com/devops_infra/debian:13.7
 LABEL maintainer="smile_joker1514@163.com"
 
-ARG JAVA_VERSION=8u504-b01
+ARG JAVA_VERSION=8u512-b09
 ENV JAVA_HOME="/usr/local/openjdk"
 ENV PATH=${JAVA_HOME}/bin:${PATH}
 
