@@ -1,4 +1,4 @@
-FROM registry.cn-shanghai.aliyuncs.com/devops_infra/debian:13.7
+FROM registry.cn-shanghai.aliyuncs.com/devops_infra/debian:13.8
 LABEL maintainer="smile_joker1514@163.com"
 
 ARG GOLANG_VERSION=1.26.11

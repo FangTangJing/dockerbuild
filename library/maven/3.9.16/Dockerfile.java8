@@ -12,10 +12,10 @@ ENV MAVEN_HOME=/usr/share/maven
 RUN set -eux; \
       apt-get update; \
       apt-get install -y --no-install-recommends \
-            ca-certificates \
-            curl \
-            git \
-            openssh-client \
+      ca-certificates \
+      curl \
+      git \
+      openssh-client \
       ; \
       rm -rf /var/lib/apt/lists/*; \
       groupadd -g ${gid} ${group}; \

@@ -12,15 +12,15 @@ ENV GRADLE_HOME=/usr/local/gradle
 RUN set -eux; \
       apt-get update; \
       apt-get install -y --no-install-recommends \
-            unzip \
-            wget \
-            \
-            bzr \
-            git \
-            git-lfs \
-            mercurial \
-            openssh-client \
-            subversion \
+      unzip \
+      wget \
+      \
+      bzr \
+      git \
+      git-lfs \
+      mercurial \
+      openssh-client \
+      subversion \
       ; \
       rm -rf /var/lib/apt/lists/*; \
       groupadd -g ${gid} ${group}; \
