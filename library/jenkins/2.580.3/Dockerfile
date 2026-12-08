@@ -28,7 +28,7 @@ ENV JENKINS_UC="https://updates.jenkins.io"
 ENV JENKINS_UC_EXPERIMENTAL="https://updates.jenkins.io/experimental"
 ENV JENKINS_INCREMENTALS_REPO_MIRROR="https://repo.jenkins-ci.org/incrementals"
 ENV JENKINS_PLUGIN_INFO="https://updates.jenkins.io/plugin-versions.json"
-ENV JENKINS_UC_DOWNLOAD_URL="https://mirrors.ustc.edu.cn/jenkins/plugins/"
+ENV JENKINS_UC_DOWNLOAD_URL="https://mirrors.tuna.tsinghua.edu.cn/jenkins/plugins/"
 
 RUN set -eux; \
       apt-get update; \
@@ -63,6 +63,7 @@ RUN set -eux; \
       curl -L -s -o git-lfs.tgz "https://github.com/git-lfs/git-lfs/releases/download/v${GIT_LFS_VERSION}/git-lfs-linux-${arch}-v${GIT_LFS_VERSION}.tar.gz"; \
       tar xzf git-lfs.tgz; \
       bash git-lfs-*/install.sh; \
+      git lfs install --skip-repo --system; \
       rm -rf git-lfs*
 
 EXPOSE ${http_port}

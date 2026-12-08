@@ -11,7 +11,5 @@
 # Vscode files
 .vscode
 
-# Idea project files
-*.ipr
-.idea
-
+# Python
+generate_readme.py
