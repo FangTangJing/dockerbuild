@@ -475,6 +475,18 @@ jobs:
           registry: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          for i in {1..5}; do
+            if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
+              -u "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+
+            echo "ACR login failed, retry $i/5"
+            sleep 10
+          done
+
+          exit 1
 
       - name: Set args
         env:
@@ -534,6 +546,18 @@ jobs:
           registry: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          for i in {1..5}; do
+            if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
+              -u "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+
+            echo "ACR login failed, retry $i/5"
+            sleep 10
+          done
+
+          exit 1
 
       - name: Set args
         env:
@@ -594,6 +618,18 @@ jobs:
           registry: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          for i in {1..5}; do
+            if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
+              -u "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+
+            echo "ACR login failed, retry $i/5"
+            sleep 10
+          done
+
+          exit 1
 
       - name: Set args
         env:
@@ -653,6 +689,18 @@ jobs:
           registry: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          for i in {1..5}; do
+            if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
+              -u "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+
+            echo "ACR login failed, retry $i/5"
+            sleep 10
+          done
+
+          exit 1
 
       - name: Set args
         env:
@@ -712,6 +760,18 @@ jobs:
           registry: ${{ vars.ACR_REGISTRY }}
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          for i in {1..5}; do
+            if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
+              -u "$ACR_USERNAME" --password-stdin; then
+              exit 0
+            fi
+
+            echo "ACR login failed, retry $i/5"
+            sleep 10
+          done
+
+          exit 1
 
       - name: Set args
         env:
