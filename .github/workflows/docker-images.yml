@@ -1,3 +1,364 @@
+# name: Build Docker Image
+
+# on:
+#   schedule:
+#     - cron: "0 0 * * 6"
+#   push:
+#     branches:
+#       - main
+#     paths:
+#       - 'library/**'
+#       - '.github/workflows/docker-images.yml'
+
+# jobs:
+#   prepare-matrix:
+#     runs-on: ubuntu-latest
+#     outputs:
+#       os_images: ${{ steps.set-matrix.outputs.os_images }}
+#       base_images: ${{ steps.set-matrix.outputs.base_images }}
+#       app_images: ${{ steps.set-matrix.outputs.app_images }}
+#       python_images: ${{ steps.set-matrix.outputs.python_images }}
+#       python_app_images: ${{ steps.set-matrix.outputs.python_app_images }}
+#     steps:
+#     - name: Checkout
+#       uses: actions/checkout@v7
+
+#     - name: Generate matrix from library dirs
+#       id: set-matrix
+#       run: |
+#         python3 - <<'PY' >> $GITHUB_OUTPUT
+#         import json, os
+
+#         categories = {
+#           'os_images': ['alpine', 'debian', 'ubuntu'],
+#           'base_images': ['golang', 'openjdk', 'docker', 'buildkit', 'kubectl', 'kubedog', 'nginx', 'nodejs'],
+#           'app_images': ['jenkins', 'maven', 'gradle', 'tomcat'],
+#           'python_images': ['python'],
+#           'python_app_images': ['ansible'],
+#         }
+
+#         args_map = {
+#           'openjdk': ['jdk', 'jre'],
+#           'buildkit': ['cli'],
+#           'maven': ['java8', 'java11', 'java17', 'java21', 'java25'],
+#           'gradle': ['java17', 'java21', 'java25'],
+#         }
+
+#         output = {}
+#         for output_name, names in categories.items():
+#           matrix = []
+#           for name in names:
+#             path = os.path.join('library', name)
+#             if not os.path.isdir(path):
+#               raise SystemExit(f'missing library dir: {path}')
+#             tags = sorted([
+#               d for d in os.listdir(path)
+#               if os.path.isdir(os.path.join(path, d))
+#             ])
+#             if not tags:
+#               raise SystemExit(f'no tags found for {name}')
+#             for tag in tags:
+#               if name in args_map:
+#                 for arg in args_map[name]:
+#                   matrix.append({'name': name, 'tag': tag, 'args': arg})
+#               else:
+#                 matrix.append({'name': name, 'tag': tag, 'args': ''})
+#           output[output_name] = matrix
+
+#         for key, value in output.items():
+#           print(f'{key}<<EOF')
+#           print(json.dumps(value, ensure_ascii=False))
+#           print('EOF')
+#         PY
+
+#   build-os-images:
+#     needs:
+#       - prepare-matrix
+#     runs-on: ubuntu-latest
+#     strategy:
+#       fail-fast: false
+#       matrix:
+#         images: ${{ fromJson(needs.prepare-matrix.outputs.os_images) }}
+
+#     steps:
+#     - name: Checkout
+#       uses: actions/checkout@v7
+
+#     - name: Set QEMU
+#       uses: docker/setup-qemu-action@v4
+
+#     - name: Set up Docker Buildx
+#       uses: docker/setup-buildx-action@v4
+
+# #    - name: Login to DockerHub
+# #      uses: docker/login-action@v4
+# #      with:
+# #        username: ${{ secrets.DKH_USERNAME }}
+# #        password: ${{ secrets.DKH_PASSWORD }}
+
+#     - name: Login to ACR
+#       uses: docker/login-action@v4
+#       with:
+#         registry: ${{ vars.ACR_REGISTRY }}
+#         username: ${{ secrets.ACR_USERNAME }}
+#         password: ${{ secrets.ACR_PASSWORD }}
+
+#     - name: Set args
+#       run: |
+#         if [[ "${{ matrix.images.args }}" != "" ]]; then
+#             echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
+#         else
+#             echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile" >> $GITHUB_ENV
+#         fi
+
+#     - name: Build and Push images
+#       uses: docker/build-push-action@v7
+#       with:
+#         provenance: false
+#         sbom: false
+#         platforms: linux/amd64,linux/arm64
+#         context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+#         file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+#         push: true
+#         tags: |
+#           ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+#     - name: Run Trivy vulnerability scanner
+#       uses: aquasecurity/trivy-action@0.36.0
+#       with:
+#         image-ref: kubeop/${{ matrix.images.name }}:${{ env.tag }}
+#         severity: "CRITICAL,HIGH"
+
+#   build-base-images:
+#     needs:
+#       - prepare-matrix
+#       - build-os-images
+#     runs-on: ubuntu-latest
+#     strategy:
+#       fail-fast: false
+#       matrix:
+#         images: ${{ fromJson(needs.prepare-matrix.outputs.base_images) }}
+
+#     steps:
+#     - name: Checkout
+#       uses: actions/checkout@v7
+
+#     - name: Set QEMU
+#       uses: docker/setup-qemu-action@v4
+
+#     - name: Set up Docker Buildx
+#       uses: docker/setup-buildx-action@v4
+
+# #    - name: Login to DockerHub
+# #      uses: docker/login-action@v4
+# #      with:
+# #        username: ${{ secrets.DKH_USERNAME }}
+# #        password: ${{ secrets.DKH_PASSWORD }}
+
+#     - name: Login to ACR
+#       uses: docker/login-action@v4
+#       with:
+#         registry: ${{ vars.ACR_REGISTRY }}
+#         username: ${{ secrets.ACR_USERNAME }}
+#         password: ${{ secrets.ACR_PASSWORD }}
+
+#     - name: Set args
+#       run: |
+#         if [[ "${{ matrix.images.args }}" != "" ]]; then
+#             echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
+#         else
+#             echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile" >> $GITHUB_ENV
+#         fi
+
+#     - name: Build and Push images
+#       uses: docker/build-push-action@v7
+#       with:
+#         provenance: false
+#         sbom: false
+#         platforms: linux/amd64,linux/arm64
+#         context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+#         file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+#         push: true
+#         tags: |
+#           ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+
+#   build-app-images:
+#     needs:
+#       - prepare-matrix
+#       - build-os-images
+#       - build-base-images
+#     runs-on: ubuntu-latest
+#     strategy:
+#       fail-fast: false
+#       matrix:
+#         images: ${{ fromJson(needs.prepare-matrix.outputs.app_images) }}
+
+#     steps:
+#     - name: Checkout
+#       uses: actions/checkout@v7
+
+#     - name: Set QEMU
+#       uses: docker/setup-qemu-action@v4
+
+#     - name: Set up Docker Buildx
+#       uses: docker/setup-buildx-action@v4
+
+# #    - name: Login to DockerHub
+# #      uses: docker/login-action@v4
+# #      with:
+# #        username: ${{ secrets.DKH_USERNAME }}
+# #        password: ${{ secrets.DKH_PASSWORD }}
+
+#     - name: Login to ACR
+#       uses: docker/login-action@v4
+#       with:
+#         registry: ${{ vars.ACR_REGISTRY }}
+#         username: ${{ secrets.ACR_USERNAME }}
+#         password: ${{ secrets.ACR_PASSWORD }}
+#     - name: Set args
+#       run: |
+#         if [[ "${{ matrix.images.args }}" != "" ]]; then
+#             echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
+#         else
+#             echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile" >> $GITHUB_ENV
+#         fi
+
+#     - name: Build and Push images
+#       uses: docker/build-push-action@v7
+#       with:
+#         provenance: false
+#         sbom: false
+#         platforms: linux/amd64,linux/arm64
+#         context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+#         file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+#         push: true
+#         tags: |
+#           ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+
+#   python-images:
+#     needs:
+#       - prepare-matrix
+#       - build-os-images
+#     runs-on: ubuntu-latest
+#     strategy:
+#       fail-fast: false
+#       matrix:
+#         images: ${{ fromJson(needs.prepare-matrix.outputs.python_images) }}
+
+#     steps:
+#     - name: Checkout
+#       uses: actions/checkout@v7
+
+#     - name: Set QEMU
+#       uses: docker/setup-qemu-action@v4
+
+#     - name: Set up Docker Buildx
+#       uses: docker/setup-buildx-action@v4
+
+# #    - name: Login to DockerHub
+# #      uses: docker/login-action@v4
+# #      with:
+# #        username: ${{ secrets.DKH_USERNAME }}
+# #        password: ${{ secrets.DKH_PASSWORD }}
+
+#     - name: Login to ACR
+#       uses: docker/login-action@v4
+#       with:
+#         registry: ${{ vars.ACR_REGISTRY }}
+#         username: ${{ secrets.ACR_USERNAME }}
+#         password: ${{ secrets.ACR_PASSWORD }}
+#     - name: Set args
+#       run: |
+#         if [[ "${{ matrix.images.args }}" != "" ]]; then
+#             echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
+#         else
+#             echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile" >> $GITHUB_ENV
+#         fi
+
+#     - name: Build and Push images
+#       uses: docker/build-push-action@v7
+#       with:
+#         provenance: false
+#         sbom: false
+#         platforms: linux/amd64,linux/arm64
+#         context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+#         file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+#         push: true
+#         tags: |
+#           ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+#     - name: Run Trivy vulnerability scanner
+#       uses: aquasecurity/trivy-action@0.36.0
+#       with:
+#         image-ref: kubeop/${{ matrix.images.name }}:${{ env.tag }}
+#         severity: "CRITICAL,HIGH"
+
+#   python-apps:
+#     needs:
+#       - prepare-matrix
+#       - python-images
+#     runs-on: ubuntu-latest
+#     strategy:
+#       fail-fast: false
+#       matrix:
+#         images: ${{ fromJson(needs.prepare-matrix.outputs.python_app_images) }}
+
+#     steps:
+#     - name: Checkout
+#       uses: actions/checkout@v7
+
+#     - name: Set QEMU
+#       uses: docker/setup-qemu-action@v4
+
+#     - name: Set up Docker Buildx
+#       uses: docker/setup-buildx-action@v4
+
+# #    - name: Login to DockerHub
+# #      uses: docker/login-action@v4
+# #      with:
+# #        username: ${{ secrets.DKH_USERNAME }}
+# #        password: ${{ secrets.DKH_PASSWORD }}
+
+#     - name: Login to ACR
+#       uses: docker/login-action@v4
+#       with:
+#         registry: ${{ vars.ACR_REGISTRY }}
+#         username: ${{ secrets.ACR_USERNAME }}
+#         password: ${{ secrets.ACR_PASSWORD }}
+#     - name: Set args
+#       run: |
+#         if [[ "${{ matrix.images.args }}" != "" ]]; then
+#             echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
+#         else
+#             echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
+#             echo "file=Dockerfile" >> $GITHUB_ENV
+#         fi
+
+#     - name: Build and Push images
+#       uses: docker/build-push-action@v7
+#       with:
+#         provenance: false
+#         sbom: false
+#         platforms: linux/amd64,linux/arm64
+#         context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+#         file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+#         push: true
+#         tags: |
+#           ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+#     - name: Run Trivy vulnerability scanner
+#       uses: aquasecurity/trivy-action@0.36.0
+#       with:
+#         image-ref: kubeop/${{ matrix.images.name }}:${{ env.tag }}
+#         severity: "CRITICAL,HIGH"
+
+#新修改的
 name: Build Docker Image
 
 on:
@@ -7,8 +368,11 @@ on:
     branches:
       - main
     paths:
-      - 'library/**'
-      - '.github/workflows/docker-images.yml'
+      - "library/**"
+      - ".github/workflows/docker-images.yml"
+
+permissions:
+  contents: read
 
 jobs:
   prepare-matrix:
@@ -20,56 +384,72 @@ jobs:
       python_images: ${{ steps.set-matrix.outputs.python_images }}
       python_app_images: ${{ steps.set-matrix.outputs.python_app_images }}
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: Generate matrix from library dirs
-      id: set-matrix
-      run: |
-        python3 - <<'PY' >> $GITHUB_OUTPUT
-        import json, os
+      - name: Generate matrix from library dirs
+        id: set-matrix
+        shell: bash
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
 
-        categories = {
-          'os_images': ['alpine', 'debian', 'ubuntu'],
-          'base_images': ['golang', 'openjdk', 'docker', 'buildkit', 'kubectl', 'kubedog', 'nginx', 'nodejs'],
-          'app_images': ['jenkins', 'maven', 'gradle', 'tomcat'],
-          'python_images': ['python'],
-          'python_app_images': ['ansible'],
-        }
+          categories = {
+              "os_images": ["alpine", "debian", "ubuntu"],
+              "base_images": [
+                  "golang", "openjdk", "docker", "buildkit", "kubectl",
+                  "kubedog", "nginx", "nodejs"
+              ],
+              "app_images": ["jenkins", "maven", "gradle", "tomcat"],
+              "python_images": ["python"],
+              "python_app_images": ["ansible"],
+          }
 
-        args_map = {
-          'openjdk': ['jdk', 'jre'],
-          'buildkit': ['cli'],
-          'maven': ['java8', 'java11', 'java17', 'java21', 'java25'],
-          'gradle': ['java17', 'java21', 'java25'],
-        }
+          args_map = {
+              "openjdk": ["jdk", "jre"],
+              "buildkit": ["cli"],
+              "maven": ["java8", "java11", "java17", "java21", "java25"],
+              "gradle": ["java17", "java21", "java25"],
+          }
 
-        output = {}
-        for output_name, names in categories.items():
-          matrix = []
-          for name in names:
-            path = os.path.join('library', name)
-            if not os.path.isdir(path):
-              raise SystemExit(f'missing library dir: {path}')
-            tags = sorted([
-              d for d in os.listdir(path)
-              if os.path.isdir(os.path.join(path, d))
-            ])
-            if not tags:
-              raise SystemExit(f'no tags found for {name}')
-            for tag in tags:
-              if name in args_map:
-                for arg in args_map[name]:
-                  matrix.append({'name': name, 'tag': tag, 'args': arg})
-              else:
-                matrix.append({'name': name, 'tag': tag, 'args': ''})
-          output[output_name] = matrix
+          output = {}
+          for output_name, names in categories.items():
+              matrix = []
+              for name in names:
+                  path = os.path.join("library", name)
+                  if not os.path.isdir(path):
+                      raise SystemExit(f"missing library dir: {path}")
 
-        for key, value in output.items():
-          print(f'{key}<<EOF')
-          print(json.dumps(value, ensure_ascii=False))
-          print('EOF')
-        PY
+                  tags = sorted(
+                      d for d in os.listdir(path)
+                      if os.path.isdir(os.path.join(path, d))
+                  )
+                  if not tags:
+                      raise SystemExit(f"no tags found for {name}")
+
+                  for tag in tags:
+                      if name in args_map:
+                          for arg in args_map[name]:
+                              matrix.append({
+                                  "name": name,
+                                  "tag": tag,
+                                  "args": arg
+                              })
+                      else:
+                          matrix.append({
+                              "name": name,
+                              "tag": tag,
+                              "args": ""
+                          })
+
+              output[output_name] = matrix
+
+          for key, value in output.items():
+              print(f"{key}<<EOF")
+              print(json.dumps(value, ensure_ascii=False))
+              print("EOF")
+          PY
 
   build-os-images:
     needs:
@@ -79,56 +459,55 @@ jobs:
       fail-fast: false
       matrix:
         images: ${{ fromJson(needs.prepare-matrix.outputs.os_images) }}
-
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: Set QEMU
-      uses: docker/setup-qemu-action@v4
+      - name: Set QEMU
+        uses: docker/setup-qemu-action@v4
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
-#    - name: Login to DockerHub
-#      uses: docker/login-action@v4
-#      with:
-#        username: ${{ secrets.DKH_USERNAME }}
-#        password: ${{ secrets.DKH_PASSWORD }}
+      - name: Login to ACR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
 
-    - name: Login to ACR
-      uses: docker/login-action@v4
-      with:
-        registry: ${{ vars.ACR_REGISTRY }}
-        username: ${{ secrets.ACR_USERNAME }}
-        password: ${{ secrets.ACR_PASSWORD }}
+      - name: Set args
+        env:
+          IMAGE_TAG: ${{ matrix.images.tag }}
+          IMAGE_ARGS: ${{ matrix.images.args }}
+        run: |
+          if [[ -n "$IMAGE_ARGS" ]]; then
+            echo "tag=${IMAGE_TAG}-${IMAGE_ARGS}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile.${IMAGE_ARGS}" >> "$GITHUB_ENV"
+          else
+            echo "tag=${IMAGE_TAG}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile" >> "$GITHUB_ENV"
+          fi
 
-    - name: Set args
-      run: |
-        if [[ "${{ matrix.images.args }}" != "" ]]; then
-            echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
-            echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
-        else
-            echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
-            echo "file=Dockerfile" >> $GITHUB_ENV
-        fi
+      - name: Build and Push images
+        uses: docker/build-push-action@v7
+        with:
+          provenance: false
+          sbom: false
+          platforms: linux/amd64,linux/arm64
+          context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+          file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+          push: true
+          tags: |
+            ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
 
-    - name: Build and Push images
-      uses: docker/build-push-action@v7
-      with:
-        provenance: false
-        sbom: false
-        platforms: linux/amd64,linux/arm64
-        context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
-        file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
-        push: true
-        tags: |
-          ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
-    - name: Run Trivy vulnerability scanner
-      uses: aquasecurity/trivy-action@0.35.0
-      with:
-        image-ref: kubeop/${{ matrix.images.name }}:${{ env.tag }}
-        severity: "CRITICAL,HIGH"
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"
 
   build-base-images:
     needs:
@@ -139,51 +518,55 @@ jobs:
       fail-fast: false
       matrix:
         images: ${{ fromJson(needs.prepare-matrix.outputs.base_images) }}
-
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: Set QEMU
-      uses: docker/setup-qemu-action@v4
+      - name: Set QEMU
+        uses: docker/setup-qemu-action@v4
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
-#    - name: Login to DockerHub
-#      uses: docker/login-action@v4
-#      with:
-#        username: ${{ secrets.DKH_USERNAME }}
-#        password: ${{ secrets.DKH_PASSWORD }}
+      - name: Login to ACR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
 
-    - name: Login to ACR
-      uses: docker/login-action@v4
-      with:
-        registry: ${{ vars.ACR_REGISTRY }}
-        username: ${{ secrets.ACR_USERNAME }}
-        password: ${{ secrets.ACR_PASSWORD }}
+      - name: Set args
+        env:
+          IMAGE_TAG: ${{ matrix.images.tag }}
+          IMAGE_ARGS: ${{ matrix.images.args }}
+        run: |
+          if [[ -n "$IMAGE_ARGS" ]]; then
+            echo "tag=${IMAGE_TAG}-${IMAGE_ARGS}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile.${IMAGE_ARGS}" >> "$GITHUB_ENV"
+          else
+            echo "tag=${IMAGE_TAG}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile" >> "$GITHUB_ENV"
+          fi
 
-    - name: Set args
-      run: |
-        if [[ "${{ matrix.images.args }}" != "" ]]; then
-            echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
-            echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
-        else
-            echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
-            echo "file=Dockerfile" >> $GITHUB_ENV
-        fi
+      - name: Build and Push images
+        uses: docker/build-push-action@v7
+        with:
+          provenance: false
+          sbom: false
+          platforms: linux/amd64,linux/arm64
+          context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+          file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+          push: true
+          tags: |
+            ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
 
-    - name: Build and Push images
-      uses: docker/build-push-action@v7
-      with:
-        provenance: false
-        sbom: false
-        platforms: linux/amd64,linux/arm64
-        context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
-        file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
-        push: true
-        tags: |
-          ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"
 
   build-app-images:
     needs:
@@ -195,50 +578,55 @@ jobs:
       fail-fast: false
       matrix:
         images: ${{ fromJson(needs.prepare-matrix.outputs.app_images) }}
-
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: Set QEMU
-      uses: docker/setup-qemu-action@v4
+      - name: Set QEMU
+        uses: docker/setup-qemu-action@v4
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
-#    - name: Login to DockerHub
-#      uses: docker/login-action@v4
-#      with:
-#        username: ${{ secrets.DKH_USERNAME }}
-#        password: ${{ secrets.DKH_PASSWORD }}
+      - name: Login to ACR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
 
-    - name: Login to ACR
-      uses: docker/login-action@v4
-      with:
-        registry: ${{ vars.ACR_REGISTRY }}
-        username: ${{ secrets.ACR_USERNAME }}
-        password: ${{ secrets.ACR_PASSWORD }}
-    - name: Set args
-      run: |
-        if [[ "${{ matrix.images.args }}" != "" ]]; then
-            echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
-            echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
-        else
-            echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
-            echo "file=Dockerfile" >> $GITHUB_ENV
-        fi
+      - name: Set args
+        env:
+          IMAGE_TAG: ${{ matrix.images.tag }}
+          IMAGE_ARGS: ${{ matrix.images.args }}
+        run: |
+          if [[ -n "$IMAGE_ARGS" ]]; then
+            echo "tag=${IMAGE_TAG}-${IMAGE_ARGS}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile.${IMAGE_ARGS}" >> "$GITHUB_ENV"
+          else
+            echo "tag=${IMAGE_TAG}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile" >> "$GITHUB_ENV"
+          fi
 
-    - name: Build and Push images
-      uses: docker/build-push-action@v7
-      with:
-        provenance: false
-        sbom: false
-        platforms: linux/amd64,linux/arm64
-        context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
-        file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
-        push: true
-        tags: |
-          ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+      - name: Build and Push images
+        uses: docker/build-push-action@v7
+        with:
+          provenance: false
+          sbom: false
+          platforms: linux/amd64,linux/arm64
+          context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+          file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+          push: true
+          tags: |
+            ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"
 
   python-images:
     needs:
@@ -249,55 +637,55 @@ jobs:
       fail-fast: false
       matrix:
         images: ${{ fromJson(needs.prepare-matrix.outputs.python_images) }}
-
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: Set QEMU
-      uses: docker/setup-qemu-action@v4
+      - name: Set QEMU
+        uses: docker/setup-qemu-action@v4
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
-#    - name: Login to DockerHub
-#      uses: docker/login-action@v4
-#      with:
-#        username: ${{ secrets.DKH_USERNAME }}
-#        password: ${{ secrets.DKH_PASSWORD }}
+      - name: Login to ACR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
 
-    - name: Login to ACR
-      uses: docker/login-action@v4
-      with:
-        registry: ${{ vars.ACR_REGISTRY }}
-        username: ${{ secrets.ACR_USERNAME }}
-        password: ${{ secrets.ACR_PASSWORD }}
-    - name: Set args
-      run: |
-        if [[ "${{ matrix.images.args }}" != "" ]]; then
-            echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
-            echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
-        else
-            echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
-            echo "file=Dockerfile" >> $GITHUB_ENV
-        fi
+      - name: Set args
+        env:
+          IMAGE_TAG: ${{ matrix.images.tag }}
+          IMAGE_ARGS: ${{ matrix.images.args }}
+        run: |
+          if [[ -n "$IMAGE_ARGS" ]]; then
+            echo "tag=${IMAGE_TAG}-${IMAGE_ARGS}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile.${IMAGE_ARGS}" >> "$GITHUB_ENV"
+          else
+            echo "tag=${IMAGE_TAG}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile" >> "$GITHUB_ENV"
+          fi
 
-    - name: Build and Push images
-      uses: docker/build-push-action@v7
-      with:
-        provenance: false
-        sbom: false
-        platforms: linux/amd64,linux/arm64
-        context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
-        file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
-        push: true
-        tags: |
-          ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
-    - name: Run Trivy vulnerability scanner
-      uses: aquasecurity/trivy-action@0.35.0
-      with:
-        image-ref: kubeop/${{ matrix.images.name }}:${{ env.tag }}
-        severity: "CRITICAL,HIGH"
+      - name: Build and Push images
+        uses: docker/build-push-action@v7
+        with:
+          provenance: false
+          sbom: false
+          platforms: linux/amd64,linux/arm64
+          context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+          file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+          push: true
+          tags: |
+            ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"
 
   python-apps:
     needs:
@@ -308,52 +696,52 @@ jobs:
       fail-fast: false
       matrix:
         images: ${{ fromJson(needs.prepare-matrix.outputs.python_app_images) }}
-
     steps:
-    - name: Checkout
-      uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: Set QEMU
-      uses: docker/setup-qemu-action@v4
+      - name: Set QEMU
+        uses: docker/setup-qemu-action@v4
 
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
-#    - name: Login to DockerHub
-#      uses: docker/login-action@v4
-#      with:
-#        username: ${{ secrets.DKH_USERNAME }}
-#        password: ${{ secrets.DKH_PASSWORD }}
+      - name: Login to ACR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.ACR_REGISTRY }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
 
-    - name: Login to ACR
-      uses: docker/login-action@v4
-      with:
-        registry: ${{ vars.ACR_REGISTRY }}
-        username: ${{ secrets.ACR_USERNAME }}
-        password: ${{ secrets.ACR_PASSWORD }}
-    - name: Set args
-      run: |
-        if [[ "${{ matrix.images.args }}" != "" ]]; then
-            echo "tag=${{ matrix.images.tag }}-${{ matrix.images.args }}" >> $GITHUB_ENV
-            echo "file=Dockerfile.${{ matrix.images.args }}" >> $GITHUB_ENV
-        else
-            echo "tag=${{ matrix.images.tag }}" >> $GITHUB_ENV
-            echo "file=Dockerfile" >> $GITHUB_ENV
-        fi
+      - name: Set args
+        env:
+          IMAGE_TAG: ${{ matrix.images.tag }}
+          IMAGE_ARGS: ${{ matrix.images.args }}
+        run: |
+          if [[ -n "$IMAGE_ARGS" ]]; then
+            echo "tag=${IMAGE_TAG}-${IMAGE_ARGS}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile.${IMAGE_ARGS}" >> "$GITHUB_ENV"
+          else
+            echo "tag=${IMAGE_TAG}" >> "$GITHUB_ENV"
+            echo "file=Dockerfile" >> "$GITHUB_ENV"
+          fi
 
-    - name: Build and Push images
-      uses: docker/build-push-action@v7
-      with:
-        provenance: false
-        sbom: false
-        platforms: linux/amd64,linux/arm64
-        context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
-        file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
-        push: true
-        tags: |
-          ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
-    - name: Run Trivy vulnerability scanner
-      uses: aquasecurity/trivy-action@0.35.0
-      with:
-        image-ref: kubeop/${{ matrix.images.name }}:${{ env.tag }}
-        severity: "CRITICAL,HIGH"
+      - name: Build and Push images
+        uses: docker/build-push-action@v7
+        with:
+          provenance: false
+          sbom: false
+          platforms: linux/amd64,linux/arm64
+          context: library/${{ matrix.images.name }}/${{ matrix.images.tag }}
+          file: library/${{ matrix.images.name }}/${{ matrix.images.tag }}/${{ env.file }}
+          push: true
+          tags: |
+            ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ vars.ACR_REGISTRY }}/${{ vars.ACR_NAMESPACE }}/${{ matrix.images.name }}:${{ env.tag }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"

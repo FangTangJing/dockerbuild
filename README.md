@@ -6,14 +6,10 @@
 
 基于官方镜像构建企业生产可用的容器镜像，针对国内环境定制，默认添加运维相关工具，方便问题排查。
 
-
-
 ### 支持的平台
 
 - amd64
 - arm64
-
-
 
 ### 支持的应用及标签
 
@@ -22,7 +18,7 @@
 | Alpine  | kubeop/alpine:3.23          | hkccr.ccs.tencentyun.com/kubeop/alpine:3.23                  |
 | Alpine  | kubeop/alpine:3.24          | hkccr.ccs.tencentyun.com/kubeop/alpine:3.24                  |
 | Debian  | kubeop/debian:12            | hkccr.ccs.tencentyun.com/kubeop/debian:12                    |
-| Debian  | kubeop/debian:13            | hkccr.ccs.tencentyun.com/kubeop/debian:13                    |
+| Debian  | registry.cn-shanghai.aliyuncs.com/devops_infra/debian:13.8            | hkccr.ccs.tencentyun.com/registry.cn-shanghai.aliyuncs.com/devops_infra/debian:13.8                    |
 | Ubuntu  | kubeop/ubuntu:24.04         | hkccr.ccs.tencentyun.com/kubeop/ubuntu:24.04                 |
 | Ubuntu  | kubeop/ubuntu:26.04         | hkccr.ccs.tencentyun.com/kubeop/ubuntu:26.04                 |
 | Golang  | kubeop/golang:1.26.11       | hkccr.ccs.tencentyun.com/kubeop/golang:1.26.11               |
