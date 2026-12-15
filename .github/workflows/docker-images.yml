@@ -470,15 +470,16 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Login to ACR
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ vars.ACR_REGISTRY }}
-          username: ${{ secrets.ACR_USERNAME }}
-          password: ${{ secrets.ACR_PASSWORD }}
+        env:
+          ACR_REGISTRY: ${{ vars.ACR_REGISTRY }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        shell: bash
         run: |
           for i in {1..5}; do
             if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
               -u "$ACR_USERNAME" --password-stdin; then
+              echo "ACR login successful"
               exit 0
             fi
 
@@ -486,6 +487,7 @@ jobs:
             sleep 10
           done
 
+          echo "ACR login failed after 5 attempts"
           exit 1
 
       - name: Set args
@@ -541,15 +543,16 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Login to ACR
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ vars.ACR_REGISTRY }}
-          username: ${{ secrets.ACR_USERNAME }}
-          password: ${{ secrets.ACR_PASSWORD }}
+        env:
+          ACR_REGISTRY: ${{ vars.ACR_REGISTRY }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        shell: bash
         run: |
           for i in {1..5}; do
             if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
               -u "$ACR_USERNAME" --password-stdin; then
+              echo "ACR login successful"
               exit 0
             fi
 
@@ -557,6 +560,7 @@ jobs:
             sleep 10
           done
 
+          echo "ACR login failed after 5 attempts"
           exit 1
 
       - name: Set args
@@ -613,15 +617,16 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Login to ACR
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ vars.ACR_REGISTRY }}
-          username: ${{ secrets.ACR_USERNAME }}
-          password: ${{ secrets.ACR_PASSWORD }}
+        env:
+          ACR_REGISTRY: ${{ vars.ACR_REGISTRY }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        shell: bash
         run: |
           for i in {1..5}; do
             if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
               -u "$ACR_USERNAME" --password-stdin; then
+              echo "ACR login successful"
               exit 0
             fi
 
@@ -629,6 +634,7 @@ jobs:
             sleep 10
           done
 
+          echo "ACR login failed after 5 attempts"
           exit 1
 
       - name: Set args
@@ -684,15 +690,16 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Login to ACR
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ vars.ACR_REGISTRY }}
-          username: ${{ secrets.ACR_USERNAME }}
-          password: ${{ secrets.ACR_PASSWORD }}
+        env:
+          ACR_REGISTRY: ${{ vars.ACR_REGISTRY }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        shell: bash
         run: |
           for i in {1..5}; do
             if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
               -u "$ACR_USERNAME" --password-stdin; then
+              echo "ACR login successful"
               exit 0
             fi
 
@@ -700,6 +707,7 @@ jobs:
             sleep 10
           done
 
+          echo "ACR login failed after 5 attempts"
           exit 1
 
       - name: Set args
@@ -755,15 +763,16 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Login to ACR
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ vars.ACR_REGISTRY }}
-          username: ${{ secrets.ACR_USERNAME }}
-          password: ${{ secrets.ACR_PASSWORD }}
+        env:
+          ACR_REGISTRY: ${{ vars.ACR_REGISTRY }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        shell: bash
         run: |
           for i in {1..5}; do
             if echo "$ACR_PASSWORD" | docker login "$ACR_REGISTRY" \
               -u "$ACR_USERNAME" --password-stdin; then
+              echo "ACR login successful"
               exit 0
             fi
 
@@ -771,6 +780,7 @@ jobs:
             sleep 10
           done
 
+          echo "ACR login failed after 5 attempts"
           exit 1
 
       - name: Set args
