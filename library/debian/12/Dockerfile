@@ -8,6 +8,7 @@ ARG APT_MIRROR=https://mirrors.aliyun.com
 
 RUN set -eux; \
     apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     ca-certificates \
     iputils-ping \
